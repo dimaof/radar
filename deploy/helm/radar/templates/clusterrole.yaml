@@ -291,6 +291,14 @@ rules:
     verbs: ["get", "list", "watch"]
   {{- end }}
 
+  {{- if and .Values.auth.enabled .Values.auth.impersonation.enabled }}
+  # User impersonation — allows Radar to forward authenticated user identity
+  # to the K8s API server, enabling per-user RBAC enforcement.
+  - apiGroups: [""]
+    resources: ["users", "groups", "serviceaccounts"]
+    verbs: ["impersonate"]
+  {{- end }}
+
   {{- with .Values.rbac.additionalRules }}
   {{- toYaml . | nindent 2 }}
   {{- end }}

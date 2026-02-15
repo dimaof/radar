@@ -38,22 +38,26 @@ import (
 
 // Server is the Explorer HTTP server
 type Server struct {
-	router      *chi.Mux
-	broadcaster *SSEBroadcaster
-	port        int
-	devMode     bool
-	staticFS    fs.FS
-	startTime   time.Time
-	listener    net.Listener
-	updater     *updater.Updater
+	router                *chi.Mux
+	broadcaster           *SSEBroadcaster
+	port                  int
+	devMode               bool
+	staticFS              fs.FS
+	startTime             time.Time
+	listener              net.Listener
+	updater               *updater.Updater
+	authConfig            AuthConfig
+	impersonationEnabled  bool
 }
 
 // Config holds server configuration
 type Config struct {
-	Port       int
-	DevMode    bool     // Serve frontend from filesystem instead of embedded
-	StaticFS   embed.FS // Embedded frontend files
-	StaticRoot string   // Path within StaticFS
+	Port                 int
+	DevMode              bool     // Serve frontend from filesystem instead of embedded
+	StaticFS             embed.FS // Embedded frontend files
+	StaticRoot           string   // Path within StaticFS
+	AuthRequired         bool     // Enforce auth (only affects in-cluster mode)
+	ImpersonationEnabled bool     // Enable per-user K8s API impersonation
 }
 
 // New creates a new server instance
@@ -64,6 +68,11 @@ func New(cfg Config) *Server {
 		port:        cfg.Port,
 		devMode:     cfg.DevMode,
 		startTime:   time.Now(),
+		authConfig: AuthConfig{
+			Required:            cfg.AuthRequired,
+			TrustedProxyHeaders: cfg.AuthRequired, // auto-enable when auth is required
+		},
+		impersonationEnabled: cfg.ImpersonationEnabled,
 	}
 
 	// Set up static file system
@@ -94,6 +103,10 @@ func (s *Server) setupRoutes() {
 		AllowCredentials: true,
 	}))
 
+	// Authentication middleware — reads proxy headers, enforces auth in-cluster.
+	// Local mode (not in-cluster) always skips enforcement.
+	r.Use(s.authMiddleware)
+
 	// pprof routes for profiling (dev mode only, but always available for debugging)
 	r.Route("/debug/pprof", func(r chi.Router) {
 		r.Get("/", pprof.Index)
@@ -111,6 +124,9 @@ func (s *Server) setupRoutes() {
 
 	// API routes
 	r.Route("/api", func(r chi.Router) {
+		// Audit logging for mutating requests (only logs when user identity is present)
+		r.Use(s.auditMiddleware)
+
 		// Streaming endpoints (SSE/WebSocket) - no timeout
 		r.Get("/events/stream", s.broadcaster.HandleSSE)
 		r.Get("/pods/{namespace}/{name}/logs/stream", s.handlePodLogsStream)

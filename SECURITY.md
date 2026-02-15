@@ -45,8 +45,12 @@ When deploying Radar inside a Kubernetes cluster:
 
 - **ServiceAccount-based auth**: Uses the pod's ServiceAccount for Kubernetes API access
 - **RBAC-scoped permissions**: Configure the ServiceAccount with minimal required permissions
-- **Team access**: Expose via Ingress with your organization's authentication (OAuth, SSO, etc.)
-- **Advanced permission management**: Coming soon - granular user/role management for shared deployments
+- **OAuth2 Proxy sidecar**: Built-in support for authentication via Azure Entra ID, Google, GitHub, GitLab, or any OIDC provider (set `auth.enabled=true` in Helm values)
+- **User impersonation**: Forward authenticated user identity to the K8s API so each user's own RBAC permissions apply (set `auth.impersonation.enabled=true`)
+- **Audit logging**: Mutating operations (POST, PUT, DELETE) are logged with user identity, groups, resource, and duration when authentication is active
+- **WebSocket origin validation**: Cross-site WebSocket hijacking protection (SEC-005)
+
+> For full setup instructions, see [docs/authentication.md](docs/authentication.md).
 
 ### Capabilities
 

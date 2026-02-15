@@ -56,6 +56,14 @@ spec:
             {{- with .Values.env }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
+            {{- if .Values.auth.enabled }}
+            - name: AUTH_REQUIRED
+              value: {{ .Values.auth.required | quote }}
+            {{- if .Values.auth.impersonation.enabled }}
+            - name: IMPERSONATION_ENABLED
+              value: "true"
+            {{- end }}
+            {{- end }}
           {{- if .Values.probes.liveness.enabled }}
           livenessProbe:
             httpGet:
@@ -87,6 +95,67 @@ spec:
             - name: data
               mountPath: /data
             {{- end }}
+        {{- if .Values.auth.enabled }}
+        # OAuth2 Proxy sidecar container
+        - name: oauth2-proxy
+          image: "{{ .Values.auth.oauth2Proxy.image.repository }}:{{ .Values.auth.oauth2Proxy.image.tag }}"
+          imagePullPolicy: {{ .Values.auth.oauth2Proxy.image.pullPolicy }}
+          args:
+            - --config=/etc/oauth2-proxy/oauth2-proxy.cfg
+            {{- $secretName := .Values.auth.existingSecret | default (printf "%s-oauth2-proxy" (include "radar.fullname" .)) }}
+            - --client-id=$(CLIENT_ID)
+            - --client-secret=$(CLIENT_SECRET)
+            - --cookie-secret=$(COOKIE_SECRET)
+            {{- with .Values.auth.oauth2Proxy.extraArgs }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          env:
+            - name: CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: client-id
+            - name: CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: client-secret
+            - name: COOKIE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: cookie-secret
+          ports:
+            - name: oauth2-proxy
+              containerPort: 4180
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: oauth2-proxy
+            initialDelaySeconds: 5
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: oauth2-proxy
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.auth.oauth2Proxy.resources | nindent 12 }}
+          volumeMounts:
+            - name: oauth2-proxy-config
+              mountPath: /etc/oauth2-proxy
+              readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 65532
+            capabilities:
+              drop:
+                - ALL
+        {{- end }}
       volumes:
         - name: tmp
           emptyDir: {}
@@ -96,6 +165,11 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: {{ include "radar.fullname" . }}
+        {{- end }}
+        {{- if .Values.auth.enabled }}
+        - name: oauth2-proxy-config
+          configMap:
+            name: {{ include "radar.fullname" . }}-oauth2-proxy
         {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:

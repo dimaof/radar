@@ -61,38 +61,38 @@ rbac:
     # Simpler but broader permissions - some orgs may not allow this
     all: false
 
-    argo: true              # argoproj.io
-    awx: true               # awx.ansible.com
-    certManager: true       # cert-manager.io
-    cloudnativePg: true     # cloudnative-pg.io
-    crossplane: true        # crossplane.io, pkg.crossplane.io
-    descheduler: true       # descheduler.alpha.kubernetes.io
-    envoyGateway: true      # gateway.envoyproxy.io
-    externalDns: true       # externaldns.k8s.io
-    externalSecrets: true   # external-secrets.io
-    flux: true              # *.toolkit.fluxcd.io
-    gatewayApi: true        # gateway.networking.k8s.io
-    gcpMonitoring: true     # monitoring.googleapis.com
-    grafana: true           # monitoring.grafana.com, tempo/loki/grafana.integreatly.org
-    istio: true             # networking.istio.io, security.istio.io
-    karpenter: true         # karpenter.sh, karpenter.k8s.aws
-    keda: true              # keda.sh
-    knative: true           # serving.knative.dev, eventing.knative.dev
-    kubeshark: true         # kubeshark.io
-    kured: true             # kured.io
-    kyverno: true           # kyverno.io, wgpolicyk8s.io, reports.kyverno.io
-    mariadb: true           # mariadb.mmontes.io
-    nginx: true             # nginx.org
-    openshift: true         # observability.openshift.io
-    opentelemetry: true     # opentelemetry.io
-    prometheus: true        # monitoring.coreos.com
-    reflector: true         # reflector.v1.k8s.emberstack.com
-    reloader: true          # reloader.stakater.com
-    sealedSecrets: true     # sealed-secrets.bitnami.com
-    strimzi: true           # strimzi.io, kafka.strimzi.io
-    tekton: true            # tekton.dev
-    traefik: true           # traefik.io, traefik.containo.us
-    velero: true            # velero.io
+    argo: true # argoproj.io
+    awx: true # awx.ansible.com
+    certManager: true # cert-manager.io
+    cloudnativePg: true # cloudnative-pg.io
+    crossplane: true # crossplane.io, pkg.crossplane.io
+    descheduler: true # descheduler.alpha.kubernetes.io
+    envoyGateway: true # gateway.envoyproxy.io
+    externalDns: true # externaldns.k8s.io
+    externalSecrets: true # external-secrets.io
+    flux: true # *.toolkit.fluxcd.io
+    gatewayApi: true # gateway.networking.k8s.io
+    gcpMonitoring: true # monitoring.googleapis.com
+    grafana: true # monitoring.grafana.com, tempo/loki/grafana.integreatly.org
+    istio: true # networking.istio.io, security.istio.io
+    karpenter: true # karpenter.sh, karpenter.k8s.aws
+    keda: true # keda.sh
+    knative: true # serving.knative.dev, eventing.knative.dev
+    kubeshark: true # kubeshark.io
+    kured: true # kured.io
+    kyverno: true # kyverno.io, wgpolicyk8s.io, reports.kyverno.io
+    mariadb: true # mariadb.mmontes.io
+    nginx: true # nginx.org
+    openshift: true # observability.openshift.io
+    opentelemetry: true # opentelemetry.io
+    prometheus: true # monitoring.coreos.com
+    reflector: true # reflector.v1.k8s.emberstack.com
+    reloader: true # reloader.stakater.com
+    sealedSecrets: true # sealed-secrets.bitnami.com
+    strimzi: true # strimzi.io, kafka.strimzi.io
+    tekton: true # tekton.dev
+    traefik: true # traefik.io, traefik.containo.us
+    velero: true # velero.io
 
   # Additional CRD API groups for custom/unlisted CRDs
   # Example: ["mycompany.io", "custom.example.com"]
@@ -181,6 +181,70 @@ affinity: {}
 env: []
 #  - name: DEBUG
 #    value: "true"
+
+# Authentication configuration (OAuth2 Proxy sidecar)
+# When enabled, an OAuth2 Proxy container runs alongside Radar to handle
+# authentication. Local mode (kubectl plugin) is never affected.
+auth:
+  # Enable authentication (adds OAuth2 Proxy sidecar)
+  enabled: false
+
+  # Reject unauthenticated requests when in-cluster.
+  # Local mode always skips auth regardless of this setting.
+  required: true
+
+  # Identity provider: azure | google | github | gitlab | oidc
+  provider: azure
+
+  # OAuth2 client credentials
+  clientId: ""
+  clientSecret: ""
+
+  # Use an existing K8s Secret for client credentials instead of creating one.
+  # The secret must contain keys: client-id, client-secret, cookie-secret
+  existingSecret: ""
+
+  # Random 32-byte base64-encoded string for cookie encryption.
+  # Generate with: python3 -c 'import os,base64; print(base64.urlsafe_b64encode(os.urandom(32)).decode())'
+  cookieSecret: ""
+
+  # Restrict login to specific email domains (["*"] allows all)
+  emailDomains:
+    - "*"
+
+  # Restrict login to specific groups (empty allows all authenticated users)
+  allowedGroups: []
+
+  # Azure Entra ID configuration
+  azure:
+    tenantId: ""
+
+  # Generic OIDC provider configuration (used when provider=oidc)
+  oidc:
+    issuerUrl: ""
+
+  # OAuth2 Proxy container settings
+  oauth2Proxy:
+    image:
+      repository: quay.io/oauth2-proxy/oauth2-proxy
+      tag: v7.6.0
+      pullPolicy: IfNotPresent
+    resources:
+      limits:
+        cpu: 100m
+        memory: 128Mi
+      requests:
+        cpu: 10m
+        memory: 32Mi
+    # Additional args to pass to oauth2-proxy
+    extraArgs: []
+
+  # K8s API impersonation (Phase 2)
+  # When enabled, the authenticated user's identity is forwarded to the
+  # K8s API server, so RBAC checks use the user's permissions instead
+  # of the ServiceAccount's permissions.
+  impersonation:
+    enabled: false
 
 # Liveness and readiness probes
 probes:

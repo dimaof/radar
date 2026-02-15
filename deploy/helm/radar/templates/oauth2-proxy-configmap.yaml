@@ -1,0 +1,54 @@
+{{- if .Values.auth.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "radar.fullname" . }}-oauth2-proxy
+  labels:
+    {{- include "radar.labels" . | nindent 4 }}
+data:
+  oauth2-proxy.cfg: |
+    # OAuth2 Proxy configuration — auto-generated from Helm values
+    http_address = "0.0.0.0:4180"
+    upstreams = ["http://localhost:{{ .Values.service.port }}"]
+    
+    # Provider configuration
+    {{- if eq .Values.auth.provider "azure" }}
+    provider = "oidc"
+    oidc_issuer_url = "https://login.microsoftonline.com/{{ .Values.auth.azure.tenantId }}/v2.0"
+    {{- else if eq .Values.auth.provider "google" }}
+    provider = "google"
+    {{- else if eq .Values.auth.provider "github" }}
+    provider = "github"
+    {{- else if eq .Values.auth.provider "gitlab" }}
+    provider = "gitlab"
+    {{- else if eq .Values.auth.provider "oidc" }}
+    provider = "oidc"
+    oidc_issuer_url = "{{ .Values.auth.oidc.issuerUrl }}"
+    {{- end }}
+    
+    # Email domain restrictions
+    email_domains = [{{ range $i, $d := .Values.auth.emailDomains }}{{ if $i }}, {{ end }}"{{ $d }}"{{ end }}]
+    
+    {{- if .Values.auth.allowedGroups }}
+    # Group restrictions
+    allowed_groups = [{{ range $i, $g := .Values.auth.allowedGroups }}{{ if $i }}, {{ end }}"{{ $g }}"{{ end }}]
+    {{- end }}
+    
+    # Pass user identity to upstream via headers
+    set_xauthrequest = true
+    pass_user_headers = true
+    
+    # Cookie settings
+    cookie_secure = true
+    cookie_httponly = true
+    cookie_samesite = "lax"
+    
+    # Redirect URL (auto-detected from Host header if not set)
+    # redirect_url = "https://radar.example.com/oauth2/callback"
+    
+    # Skip auth for health checks (needed for K8s probes)
+    skip_auth_routes = ["/api/health"]
+    
+    # Silence provider warning for non-OIDC providers
+    skip_provider_button = true
+{{- end }}

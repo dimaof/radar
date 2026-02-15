@@ -20,9 +20,7 @@ import (
 )
 
 var upgrader = websocket.Upgrader{
-	CheckOrigin: func(r *http.Request) bool {
-		return true // Allow all origins for local dev
-	},
+	CheckOrigin: checkWebSocketOrigin,
 }
 
 // ExecSession tracks an active exec WebSocket connection

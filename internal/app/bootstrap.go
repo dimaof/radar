@@ -21,20 +21,22 @@ import (
 
 // AppConfig holds all parsed configuration for the Radar application.
 type AppConfig struct {
-	Kubeconfig       string
-	KubeconfigDirs   []string
-	Namespace        string
-	Port             int
-	NoBrowser        bool
-	DevMode          bool
-	HistoryLimit     int
-	DebugEvents      bool
-	FakeInCluster    bool
-	DisableHelmWrite bool
-	TimelineStorage  string
-	TimelineDBPath   string
-	PrometheusURL    string
-	Version          string
+	Kubeconfig           string
+	KubeconfigDirs       []string
+	Namespace            string
+	Port                 int
+	NoBrowser            bool
+	DevMode              bool
+	HistoryLimit         int
+	DebugEvents          bool
+	FakeInCluster        bool
+	DisableHelmWrite     bool
+	TimelineStorage      string
+	TimelineDBPath       string
+	PrometheusURL        string
+	Version              string
+	AuthRequired         bool
+	ImpersonationEnabled bool
 }
 
 // SetGlobals applies debug/test flags to global state.
@@ -120,10 +122,12 @@ func RegisterCallbacks(cfg AppConfig, timelineStoreCfg timeline.StoreConfig) {
 // CreateServer creates the HTTP server with the given configuration.
 func CreateServer(cfg AppConfig) *server.Server {
 	serverCfg := server.Config{
-		Port:       cfg.Port,
-		DevMode:    cfg.DevMode,
-		StaticFS:   static.FS,
-		StaticRoot: "dist",
+		Port:                 cfg.Port,
+		DevMode:              cfg.DevMode,
+		StaticFS:             static.FS,
+		StaticRoot:           "dist",
+		AuthRequired:         cfg.AuthRequired,
+		ImpersonationEnabled: cfg.ImpersonationEnabled,
 	}
 	return server.New(serverCfg)
 }

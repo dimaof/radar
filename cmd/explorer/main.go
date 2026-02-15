@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -36,6 +37,9 @@ func main() {
 	timelineDBPath := flag.String("timeline-db", "", "Path to timeline database file (default: ~/.radar/timeline.db)")
 	// Traffic/metrics options
 	prometheusURL := flag.String("prometheus-url", "", "Manual Prometheus/VictoriaMetrics URL (skips auto-discovery)")
+	// Authentication options
+	authRequired := flag.Bool("auth-required", false, "Require authentication (only enforced in-cluster, local mode always skips)")
+	impersonation := flag.Bool("impersonation", false, "Enable per-user K8s API impersonation via proxy auth headers")
 	flag.Parse()
 
 	if *showVersion {
@@ -72,6 +76,8 @@ func main() {
 		TimelineDBPath:   *timelineDBPath,
 		PrometheusURL:    *prometheusURL,
 		Version:          version,
+		AuthRequired:     resolveAuthRequired(*authRequired),
+		ImpersonationEnabled: *impersonation,
 	}
 
 	// Set global flags
@@ -123,4 +129,13 @@ func main() {
 
 	// Block forever (server is running in background)
 	select {}
+}
+
+// resolveAuthRequired determines auth requirement from flag and env var.
+// The AUTH_REQUIRED env var (set by Helm chart) takes precedence over the flag.
+func resolveAuthRequired(flagValue bool) bool {
+	if envVal := os.Getenv("AUTH_REQUIRED"); envVal != "" {
+		return strings.EqualFold(envVal, "true") || envVal == "1"
+	}
+	return flagValue
 }

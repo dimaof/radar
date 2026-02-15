@@ -7,9 +7,17 @@ metadata:
 spec:
   type: {{ .Values.service.type }}
   ports:
+    {{- if .Values.auth.enabled }}
+    # When auth is enabled, route traffic through OAuth2 Proxy
+    - port: {{ .Values.service.port }}
+      targetPort: oauth2-proxy
+      protocol: TCP
+      name: http
+    {{- else }}
     - port: {{ .Values.service.port }}
       targetPort: http
       protocol: TCP
       name: http
+    {{- end }}
   selector:
     {{- include "radar.selectorLabels" . | nindent 4 }}
